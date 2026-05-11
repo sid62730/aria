@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no"/>
+  <meta name="apple-mobile-web-app-capable" content="yes"/>
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+  <meta name="apple-mobile-web-app-title" content="ARIA"/>
+  <meta name="theme-color" content="#0A0A0A"/>
+  <title>ARIA — Assistant Financier</title>
+
+  <!-- PWA Icons inline SVG as data URI -->
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%230A0A0A'/%3E%3Ctext x='90' y='115' text-anchor='middle' font-size='80' fill='%23C9A96E'%3E◆%3C/text%3E%3C/svg%3E"/>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;600;700&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+
+  <style>
+    :root {
+      --gold: #C9A96E;
+      --gold-dim: #8B6B3D;
+      --bg: #0A0A0A;
+      --surface: #141414;
+      --surface2: #1C1C1C;
+      --border: #242424;
+      --text: #EDE8DF;
+      --text-dim: #888;
+      --text-muted: #444;
+      --green: #4A8C6F;
+      --red: #8C4A4A;
+      --safe-top: env(safe-area-inset-top, 44px);
+      --safe-bottom: env(safe-area-inset-bottom, 34px);
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      min-height: -webkit-fill-available;
+      overflow: hidden;
+      position: fixed;
+      width: 100%;
+    }
+
+    /* APP SHELL */
+    #app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      height: -webkit-fill-available;
+    }
+
+    /* STATUS BAR AREA */
+    #statusbar {
+      height: var(--safe-top);
+      background: var(--bg);
+      flex-shrink: 0;
+    }
+
+    /* HEADER */
+    #header {
+      background: var(--bg);
+      padding: 12px 20px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .header-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-icon {
+      width: 34px; height: 34px;
+      background: linear-gradient(135deg, var(--gold), var(--gold-dim));
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 16px;
+    }
+
+    .brand-title {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--gold);
+      letter-spacing: 3px;
+    }
+
+    .brand-sub {
+      font-size: 9px;
+      color: var(--text-muted);
+      letter-spacing: 2px;
+      margin-top: -2px;
+    }
+
+    .header-total {
+      text-align: right;
+    }
+
+    .header-total-value {
+      font-family: 'Cormorant Garamond', serif;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--gold);
+    }
+
+    .header-total-label {
+      font-size: 9px;
+      color: var(--text-muted);
+      letter-spacing: 1px;
+    }
+
+    /* SCROLLABLE CONTENT */
+    #content {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding-bottom: calc(70px + var(--safe-bottom));
+    }
+
+    /* BOTTOM NAV */
+    #nav {
+      position: fixed;
+      bottom: 0;
+      left: 0; right: 0;
+      background: rgba(10,10,10,0.95);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      padding-bottom: var(--safe-bottom);
+      z-index: 100;
+    }
+
+    .nav-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 10px 0 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      gap: 3px;
+    }
+
+    .nav-icon { font-size: 22px; line-height: 1; }
+    .nav-label { font-size: 9px; letter-spacing: 1px; color: var(--text-muted); }
+    .nav-item.active .nav-label { color: var(--gold); }
+    .nav-item.active .nav-icon { filter: drop-shadow(0 0 6px var(--gold)); }
+
+    /* VIEWS */
+    .view { display: none; padding: 0; }
+    .view.active { display: block; }
+
+    /* === DASHBOARD === */
+    .section { padding: 16px; }
+    .section-title {
+      font-size: 9px;
+      letter-spacing: 2px;
+      color: var(--text-muted);
+      margin-bottom: 12px;
+    }
+
+    /* KPI STRIP */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding: 16px;
+    }
+
+    .kpi-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      animation: fadeUp 0.4s ease both;
+    }
+
+    .kpi-card:nth-child(2) { animation-delay: 0.05s; }
+    .kpi-card:nth-child(3) { animation-delay: 0.1s; }
+    .kpi-card:nth-child(4) { animation-delay: 0.15s; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .kpi-label { font-size: 9px; color: var(--text-muted); letter-spacing: 1px; margin-bottom: 6px; }
+    .kpi-value { font-family: 'Cormorant Garamond', serif; font-size: 20px; font-weight: 700; color: var(--gold); }
+    .kpi-sub { font-size: 10px; color: var(--text-muted); margin-top: 3px; }
+    .kpi-value.positive { color: var(--green); }
+    .kpi-value.negative { color: var(--red); }
+
+    /* PIE CHART */
+    .pie-wrap {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin: 0 16px 16px;
+      padding: 16px;
+    }
+
+    #pieCanvas { display: block; margin: 0 auto 12px; }
+
+    .pie-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .legend-dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* PROJECTION */
+    .projection-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin: 0 16px 16px;
+      padding: 16px;
+    }
+
+    .proj-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .proj-item {
+      text-align: center;
+      padding: 10px 4px;
+      background: var(--surface2);
+      border-radius: 10px;
+    }
+
+    .proj-rate { font-size: 9px; color: var(--text-muted); margin-bottom: 4px; }
+    .proj-value { font-family: 'Cormorant Garamond', serif; font-size: 15px; font-weight: 600; color: var(--text-dim); }
+    .proj-item.highlight .proj-value { color: var(--gold); font-size: 17px; }
+
+    /* === PORTFOLIO === */
+    .portfolio-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 16px 8px;
+    }
+
+    .btn-add {
+      background: var(--gold);
+      color: var(--bg);
+      border: none;
+      border-radius: 20px;
+      padding: 8px 16px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .btn-import {
+      background: transparent;
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 8px 14px;
+      font-size: 12px;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .asset-list { padding: 0 16px; }
+
+    .asset-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 10px;
+      transition: all 0.2s;
+    }
+
+    .asset-card.editing {
+      border-color: var(--gold-dim);
+      background: var(--surface2);
+    }
+
+    .asset-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .asset-name-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .asset-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .asset-name { font-size: 14px; font-weight: 500; }
+    .asset-type { font-size: 10px; color: var(--text-muted); letter-spacing: 1px; }
+
+    .asset-actions { display: flex; gap: 6px; }
+
+    .btn-edit, .btn-del {
+      width: 30px; height: 30px;
+      border-radius: 8px;
+      border: none;
+      cursor: pointer;
+      font-size: 13px;
+      display: flex; align-items: center; justify-content: center;
+    }
+
+    .btn-edit { background: var(--surface2); color: var(--text-dim); }
+    .btn-del { background: var(--surface2); color: var(--text-muted); }
+    .btn-save { background: var(--green); color: white; }
+
+    .asset-stats {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+    }
+
+    .stat-box { text-align: center; }
+    .stat-label { font-size: 9px; color: var(--text-muted); letter-spacing: 1px; margin-bottom: 3px; }
+    .stat-value { font-family: 'Cormorant Garamond', serif; font-size: 16px; font-weight: 600; color: var(--text); }
+    .stat-value.gold { color: var(--gold); }
+    .stat-value.green { color: var(--green); }
+    .stat-value.red { color: var(--red); }
+
+    .edit-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .edit-field { display: flex; flex-direction: column; gap: 4px; }
+    .edit-label { font-size: 9px; color: var(--text-muted); letter-spacing: 1px; }
+
+    .edit-input {
+      background: var(--bg);
+      border: 1px solid var(--gold-dim);
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: var(--text);
+      font-size: 14px;
+      font-family: 'DM Sans', sans-serif;
+      width: 100%;
+    }
+
+    /* ADD FORM */
+    .add-form {
+      background: var(--surface2);
+      border: 1px solid var(--gold-dim);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+
+    .add-form-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .add-form-row.triple {
+      grid-template-columns: 1fr 1fr 1fr;
+    }
+
+    .form-input {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      color: var(--text);
+      font-size: 14px;
+      font-family: 'DM Sans', sans-serif;
+      width: 100%;
+    }
+
+    .form-input::placeholder { color: var(--text-muted); }
+
+    .add-form-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+
+    .btn-confirm {
+      flex: 1;
+      background: var(--gold);
+      color: var(--bg);
+      border: none;
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .btn-cancel {
+      background: var(--surface);
+      color: var(--text-dim);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 20px;
+      font-size: 14px;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    /* === CHAT === */
+    #chat-view {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    #messages {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px;
+      padding-bottom: calc(160px + var(--safe-bottom));
+    }
+
+    .msg-wrap {
+      display: flex;
+      margin-bottom: 14px;
+      animation: fadeUp 0.3s ease;
+    }
+
+    .msg-wrap.user { justify-content: flex-end; }
+
+    .msg-avatar {
+      width: 28px; height: 28px;
+      background: linear-gradient(135deg, var(--gold), var(--gold-dim));
+      border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 12px;
+      flex-shrink: 0;
+      margin-right: 8px;
+      margin-top: 2px;
+    }
+
+    .msg-bubble {
+      max-width: 80%;
+      padding: 11px 14px;
+      border-radius: 16px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .msg-wrap.assistant .msg-bubble {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 4px 16px 16px 16px;
+      color: var(--text);
+    }
+
+    .msg-wrap.user .msg-bubble {
+      background: rgba(201,169,110,0.15);
+      border: 1px solid rgba(201,169,110,0.3);
+      border-radius: 16px 4px 16px 16px;
+      color: var(--text);
+    }
+
+    .typing-dots span {
+      display: inline-block;
+      width: 6px; height: 6px;
+      background: var(--text-muted);
+      border-radius: 50%;
+      margin: 0 2px;
+      animation: bounce 1.2s infinite;
+    }
+
+    .typing-dots span:nth-child(2) { animation-delay: 0.2s; }
+    .typing-dots span:nth-child(3) { animation-delay: 0.4s; }
+
+    @keyframes bounce {
+      0%, 60%, 100% { transform: translateY(0); }
+      30% { transform: translateY(-6px); }
+    }
+
+    /* CHAT INPUT AREA */
+    #chat-input-area {
+      position: fixed;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(10,10,10,0.97);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border);
+      padding: 10px 14px;
+      padding-bottom: calc(10px + var(--safe-bottom));
+      z-index: 50;
+    }
+
+    .quick-btns {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 8px;
+      -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+
+    .quick-btns::-webkit-scrollbar { display: none; }
+
+    .quick-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-dim);
+      border-radius: 16px;
+      padding: 6px 12px;
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+      font-family: 'DM Sans', sans-serif;
+      flex-shrink: 0;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+
+    #chat-input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 11px 16px;
+      color: var(--text);
+      font-size: 15px;
+      font-family: 'DM Sans', sans-serif;
+      outline: none;
+      resize: none;
+      max-height: 100px;
+      line-height: 1.4;
+    }
+
+    #chat-input::placeholder { color: var(--text-muted); }
+
+    #send-btn {
+      width: 42px; height: 42px;
+      background: var(--gold);
+      border: none;
+      border-radius: 50%;
+      color: var(--bg);
+      font-size: 18px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+
+    #send-btn:disabled { background: var(--surface2); color: var(--text-muted); }
+
+    /* SCROLLBAR */
+    ::-webkit-scrollbar { width: 0; background: transparent; }
+
+    /* Install banner */
+    #install-banner {
+      background: linear-gradient(135deg, var(--gold-dim), #5A3D1A);
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    #install-banner button {
+      background: transparent;
+      border: none;
+      color: var(--text);
+      font-size: 18px;
+      cursor: pointer;
+      margin-left: auto;
+      flex-shrink: 0;
+    }
+  </style>
+</head>
+<body>
+
+<div id="app">
+  <div id="statusbar"></div>
+
+  <!-- Install Banner (shown only in browser, not in PWA) -->
+  <div id="install-banner">
+    <span>◆</span>
+    <span>Pour installer ARIA : appuie sur <strong>Partager</strong> puis <strong>"Sur l'écran d'accueil"</strong></span>
+    <button onclick="this.parentElement.style.display='none'">✕</button>
+  </div>
+
+  <div id="header">
+    <div class="header-brand">
+      <div class="brand-icon">◆</div>
+      <div>
+        <div class="brand-title">ARIA</div>
+        <div class="brand-sub">ASSISTANT FINANCIER</div>
+      </div>
+    </div>
+    <div class="header-total">
+      <div class="header-total-value" id="header-total">—</div>
+      <div class="header-total-label">PORTEFEUILLE</div>
+    </div>
+  </div>
+
+  <div id="content">
+
+    <!-- DASHBOARD -->
+    <div id="view-dashboard" class="view active">
+      <div class="kpi-strip">
+        <div class="kpi-card">
+          <div class="kpi-label">VALEUR TOTALE</div>
+          <div class="kpi-value" id="kpi-total">—</div>
+          <div class="kpi-sub">Portefeuille global</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">CAPITAL INVESTI</div>
+          <div class="kpi-value" id="kpi-invested">—</div>
+          <div class="kpi-sub">Versements cumulés</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">PERFORMANCE</div>
+          <div class="kpi-value" id="kpi-pl">—</div>
+          <div class="kpi-sub" id="kpi-pl-pct">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">EFFORT MENSUEL</div>
+          <div class="kpi-value" id="kpi-monthly">—</div>
+          <div class="kpi-sub">Versements / mois</div>
+        </div>
+      </div>
+
+      <div class="pie-wrap">
+        <div class="section-title">RÉPARTITION DU PORTEFEUILLE</div>
+        <canvas id="pieCanvas" width="220" height="220"></canvas>
+        <div class="pie-legend" id="pie-legend"></div>
+      </div>
+
+      <div class="projection-card">
+        <div class="section-title">PROJECTION RETRAITE — 23 ANS</div>
+        <div class="proj-grid">
+          <div class="proj-item">
+            <div class="proj-rate">4%/an</div>
+            <div class="proj-value" id="proj-low">—</div>
+          </div>
+          <div class="proj-item highlight">
+            <div class="proj-rate">7%/an ✦</div>
+            <div class="proj-value" id="proj-mid">—</div>
+          </div>
+          <div class="proj-item">
+            <div class="proj-rate">10%/an</div>
+            <div class="proj-value" id="proj-high">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PORTFOLIO -->
+    <div id="view-portfolio" class="view">
+      <div class="portfolio-header">
+        <div class="section-title" style="margin:0">MES ACTIFS</div>
+        <div style="display:flex;gap:8px">
+          <button class="btn-import" onclick="document.getElementById('csv-input').click()">↑ CSV</button>
+          <input type="file" id="csv-input" accept=".csv" style="display:none" onchange="importCSV(event)"/>
+          <button class="btn-add" onclick="toggleAddForm()">+ Ajouter</button>
+        </div>
+      </div>
+
+      <div class="asset-list">
+        <div id="add-form-wrap" style="display:none">
+          <div class="add-form">
+            <div class="add-form-row">
+              <input class="form-input" id="new-name" placeholder="Nom de l'actif"/>
+              <input class="form-input" id="new-type" placeholder="Type (Actions…)"/>
+            </div>
+            <div class="add-form-row triple">
+              <input class="form-input" id="new-value" type="number" placeholder="Valeur €"/>
+              <input class="form-input" id="new-invested" type="number" placeholder="Investi €"/>
+              <input class="form-input" id="new-monthly" type="number" placeholder="Mensuel €"/>
+            </div>
+            <div class="add-form-actions">
+              <button class="btn-cancel" onclick="toggleAddForm()">Annuler</button>
+              <button class="btn-confirm" onclick="addAsset()">Confirmer</button>
+            </div>
+          </div>
+        </div>
+        <div id="asset-list-inner"></div>
+      </div>
+    </div>
+
+    <!-- CHAT -->
+    <div id="view-chat" class="view" style="height:100%">
+      <div id="messages"></div>
+    </div>
+
+  </div><!-- /content -->
+
+  <!-- BOTTOM NAV -->
+  <div id="nav">
+    <div class="nav-item active" onclick="switchView('dashboard')">
+      <span class="nav-icon">◈</span>
+      <span class="nav-label">TABLEAU</span>
+    </div>
+    <div class="nav-item" onclick="switchView('portfolio')">
+      <span class="nav-icon">◧</span>
+      <span class="nav-label">ACTIFS</span>
+    </div>
+    <div class="nav-item" onclick="switchView('chat')">
+      <span class="nav-icon">◆</span>
+      <span class="nav-label">ARIA</span>
+    </div>
+  </div>
+
+</div><!-- /app -->
+
+<!-- CHAT INPUT (fixed, only visible in chat view) -->
+<div id="chat-input-area" style="display:none">
+  <div class="quick-btns">
+    <button class="quick-btn" onclick="setInput('Analyse mon portefeuille')">📊 Analyse</button>
+    <button class="quick-btn" onclick="setInput('Rééquilibrages à faire ?')">⚖️ Rééquilibrage</button>
+    <button class="quick-btn" onclick="setInput('Proposition clé en main')">🎯 Stratégie</button>
+    <button class="quick-btn" onclick="setInput('Performance vs objectif retraite')">🎖 Retraite</button>
+    <button class="quick-btn" onclick="setInput('Alertes sur mon portefeuille ?')">🔔 Alertes</button>
+  </div>
+  <div class="input-row">
+    <textarea id="chat-input" rows="1" placeholder="Pose ta question à ARIA…" onkeydown="handleKey(event)" oninput="autoResize(this)"></textarea>
+    <button id="send-btn" onclick="sendMessage()">→</button>
+  </div>
+</div>
+
+<script>
+// ─── DATA ───────────────────────────────────────────────
+const COLORS = ['#C9A96E','#4A7C6F','#8B4A6B','#2C5F7A','#A07840','#4A6B4A','#6B2C4A'];
+
+const DEFAULT_PORTFOLIO = [
+  {id:1, name:'Trade Republic', type:'Actions', value:0, invested:0, monthly:0},
+  {id:2, name:'Complice Vie', type:'Assurance Vie', value:0, invested:0, monthly:0},
+  {id:3, name:'Matmut Vie', type:'Assurance Vie', value:0, invested:0, monthly:0},
+  {id:4, name:'AV.com', type:'Assurance Vie', value:0, invested:0, monthly:0},
+  {id:5, name:'Première Brique', type:'Crowdfunding Immo', value:0, invested:0, monthly:0},
+  {id:6, name:'Natixis', type:'Épargne Salariale', value:0, invested:0, monthly:0},
+  {id:7, name:'Cachemir PER', type:'PER', value:0, invested:0, monthly:0},
+];
+
+let portfolio = [];
+let messages = [];
+let editingId = null;
+let aiLoading = false;
+
+// ─── STORAGE ─────────────────────────────────────────────
+const S = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+};
+
+// ─── INIT ─────────────────────────────────────────────────
+window.addEventListener('load', () => {
+  portfolio = S.get('aria_portfolio') || JSON.parse(JSON.stringify(DEFAULT_PORTFOLIO));
+  messages = S.get('aria_messages') || [{
+    role: 'assistant',
+    content: 'Bonjour Sidney ! Je suis <strong>ARIA</strong>, ton assistante financière personnelle. Je connais ton profil : investisseur agressif, horizon 23 ans, retraite à 59 ans. Renseigne tes positions dans <em>Actifs</em> et je t\'accompagne au quotidien. Que puis-je faire pour toi ?'
+  }];
+
+  // Hide install banner if already in PWA mode
+  if (window.navigator.standalone) {
+    document.getElementById('install-banner').style.display = 'none';
+  }
+
+  render();
+  renderMessages();
+});
+
+// ─── CALCULATIONS ─────────────────────────────────────────
+function totals() {
+  const val = portfolio.reduce((s,a) => s + (+a.value||0), 0);
+  const inv = portfolio.reduce((s,a) => s + (+a.invested||0), 0);
+  const mon = portfolio.reduce((s,a) => s + (+a.monthly||0), 0);
+  return { val, inv, mon, pl: val - inv };
+}
+
+function fmt(n) {
+  if (Math.abs(n) >= 1000000) return (n/1000000).toFixed(1) + 'M€';
+  if (Math.abs(n) >= 1000) return (n/1000).toFixed(0) + 'k€';
+  return Math.round(n) + '€';
+}
+
+function fmtFull(n) {
+  return new Intl.NumberFormat('fr-FR', {style:'currency', currency:'EUR', maximumFractionDigits:0}).format(n);
+}
+
+// ─── RENDER ───────────────────────────────────────────────
+function render() {
+  const { val, inv, mon, pl } = totals();
+  const plPct = inv > 0 ? ((pl/inv)*100).toFixed(1) : 0;
+
+  // Header
+  document.getElementById('header-total').textContent = fmt(val) || '—';
+
+  // KPIs
+  document.getElementById('kpi-total').textContent = val > 0 ? fmt(val) : '—';
+  document.getElementById('kpi-invested').textContent = inv > 0 ? fmt(inv) : '—';
+
+  const plEl = document.getElementById('kpi-pl');
+  plEl.textContent = inv > 0 ? (pl >= 0 ? '+' : '') + fmt(pl) : '—';
+  plEl.className = 'kpi-value ' + (pl > 0 ? 'positive' : pl < 0 ? 'negative' : '');
+  document.getElementById('kpi-pl-pct').textContent = inv > 0 ? plPct + '% de rendement' : '—';
+  document.getElementById('kpi-monthly').textContent = mon > 0 ? fmt(mon) : '—';
+
+  // Projections
+  const proj = (rate) => val * Math.pow(1+rate,23) + mon*12*((Math.pow(1+rate,23)-1)/rate);
+  document.getElementById('proj-low').textContent = val > 0 ? fmt(proj(0.04)) : '—';
+  document.getElementById('proj-mid').textContent = val > 0 ? fmt(proj(0.07)) : '—';
+  document.getElementById('proj-high').textContent = val > 0 ? fmt(proj(0.10)) : '—';
+
+  // Pie
+  drawPie();
+
+  // Portfolio list
+  renderAssets();
+
+  S.set('aria_portfolio', portfolio);
+}
+
+function drawPie() {
+  const canvas = document.getElementById('pieCanvas');
+  const ctx = canvas.getContext('2d');
+  const data = portfolio.filter(a => +a.value > 0);
+  const total = data.reduce((s,a) => s + (+a.value), 0);
+  const cx = 110, cy = 110, R = 90, r = 55;
+
+  ctx.clearRect(0, 0, 220, 220);
+
+  if (data.length === 0) {
+    ctx.fillStyle = '#242424';
+    ctx.beginPath();
+    ctx.arc(cx, cy, R, 0, Math.PI*2);
+    ctx.arc(cx, cy, r, 0, Math.PI*2, true);
+    ctx.fill('evenodd');
+    ctx.fillStyle = '#444';
+    ctx.font = '12px DM Sans';
+    ctx.textAlign = 'center';
+    ctx.fillText('Renseigner les valeurs', cx, cy);
+    document.getElementById('pie-legend').innerHTML = '';
+    return;
+  }
+
+  let startAngle = -Math.PI/2;
+  data.forEach((a, i) => {
+    const slice = (a.value / total) * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, R, startAngle, startAngle + slice);
+    ctx.closePath();
+    ctx.fillStyle = COLORS[i % COLORS.length];
+    ctx.fill();
+    startAngle += slice;
+  });
+
+  // Donut hole
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI*2);
+  ctx.fillStyle = '#141414';
+  ctx.fill();
+
+  // Center text
+  ctx.fillStyle = '#C9A96E';
+  ctx.font = 'bold 18px Cormorant Garamond';
+  ctx.textAlign = 'center';
+  ctx.fillText(fmt(total), cx, cy + 6);
+
+  // Legend
+  const legend = document.getElementById('pie-legend');
+  legend.innerHTML = data.map((a,i) =>
+    `<div class="legend-item"><div class="legend-dot" style="background:${COLORS[i%COLORS.length]}"></div>${a.name.split(' ')[0]}</div>`
+  ).join('');
+}
+
+function renderAssets() {
+  const container = document.getElementById('asset-list-inner');
+  container.innerHTML = portfolio.map((a, idx) => {
+    const pl = (+a.value||0) - (+a.invested||0);
+    const plPct = a.invested > 0 ? ((pl/a.invested)*100).toFixed(1) : null;
+    const color = COLORS[idx % COLORS.length];
+    const isEditing = editingId === a.id;
+
+    if (isEditing) {
+      return `
+        <div class="asset-card editing" id="card-${a.id}">
+          <div class="asset-top">
+            <div class="asset-name-row">
+              <div class="asset-dot" style="background:${color}"></div>
+              <div>
+                <div class="asset-name">${a.name}</div>
+                <div class="asset-type">${a.type}</div>
+              </div>
+            </div>
+            <div class="asset-actions">
+              <button class="btn-edit btn-save" onclick="saveEdit(${a.id})">✓</button>
+              <button class="btn-del" onclick="editingId=null;render()">✕</button>
+            </div>
+          </div>
+          <div class="edit-grid">
+            <div class="edit-field">
+              <div class="edit-label">VALEUR €</div>
+              <input class="edit-input" id="edit-value-${a.id}" type="number" value="${a.value||''}" placeholder="0"/>
+            </div>
+            <div class="edit-field">
+              <div class="edit-label">INVESTI €</div>
+              <input class="edit-input" id="edit-invested-${a.id}" type="number" value="${a.invested||''}" placeholder="0"/>
+            </div>
+            <div class="edit-field">
+              <div class="edit-label">MENSUEL €</div>
+              <input class="edit-input" id="edit-monthly-${a.id}" type="number" value="${a.monthly||''}" placeholder="0"/>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    return `
+      <div class="asset-card" id="card-${a.id}">
+        <div class="asset-top">
+          <div class="asset-name-row">
+            <div class="asset-dot" style="background:${color}"></div>
+            <div>
+              <div class="asset-name">${a.name}</div>
+              <div class="asset-type">${a.type}</div>
+            </div>
+          </div>
+          <div class="asset-actions">
+            <button class="btn-edit" onclick="startEdit(${a.id})">✎</button>
+            <button class="btn-del" onclick="deleteAsset(${a.id})">✕</button>
+          </div>
+        </div>
+        <div class="asset-stats">
+          <div class="stat-box">
+            <div class="stat-label">VALEUR</div>
+            <div class="stat-value gold">${+a.value > 0 ? fmt(+a.value) : '—'}</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">INVESTI</div>
+            <div class="stat-value">${+a.invested > 0 ? fmt(+a.invested) : '—'}</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-label">P&L</div>
+            <div class="stat-value ${pl > 0 ? 'green' : pl < 0 ? 'red' : ''}">
+              ${+a.invested > 0 ? (pl >= 0 ? '+' : '') + fmt(pl) + (plPct ? ' ('+plPct+'%)' : '') : '—'}
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }).join('');
+}
+
+// ─── ASSET CRUD ───────────────────────────────────────────
+function startEdit(id) { editingId = id; render(); }
+
+function saveEdit(id) {
+  const a = portfolio.find(x => x.id === id);
+  if (!a) return;
+  a.value = parseFloat(document.getElementById('edit-value-'+id).value) || 0;
+  a.invested = parseFloat(document.getElementById('edit-invested-'+id).value) || 0;
+  a.monthly = parseFloat(document.getElementById('edit-monthly-'+id).value) || 0;
+  editingId = null;
+  render();
+}
+
+function deleteAsset(id) {
+  if (confirm('Supprimer cet actif ?')) {
+    portfolio = portfolio.filter(a => a.id !== id);
+    render();
+  }
+}
+
+function toggleAddForm() {
+  const wrap = document.getElementById('add-form-wrap');
+  wrap.style.display = wrap.style.display === 'none' ? 'block' : 'none';
+}
+
+function addAsset() {
+  const name = document.getElementById('new-name').value.trim();
+  if (!name) return;
+  portfolio.push({
+    id: Date.now(),
+    name,
+    type: document.getElementById('new-type').value || 'Autre',
+    value: parseFloat(document.getElementById('new-value').value) || 0,
+    invested: parseFloat(document.getElementById('new-invested').value) || 0,
+    monthly: parseFloat(document.getElementById('new-monthly').value) || 0,
+  });
+  ['name','type','value','invested','monthly'].forEach(k => document.getElementById('new-'+k).value = '');
+  toggleAddForm();
+  render();
+}
+
+function importCSV(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const lines = ev.target.result.split('\n').filter(l => l.trim());
+    let added = 0;
+    lines.slice(1).forEach((line, i) => {
+      const cols = line.split(',').map(c => c.trim().replace(/"/g,''));
+      if (cols.length >= 2 && cols[0]) {
+        portfolio.push({ id: Date.now()+i, name: cols[0], type: cols[1]||'Autre', value: parseFloat(cols[2])||0, invested: parseFloat(cols[3])||0, monthly: parseFloat(cols[4])||0 });
+        added++;
+      }
+    });
+    render();
+    alert(added + ' actif(s) importé(s).');
+  };
+  reader.readAsText(file);
+}
+
+// ─── VIEW SWITCHING ───────────────────────────────────────
+function switchView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-'+v).classList.add('active');
+  document.querySelectorAll('.nav-item').forEach((el, i) => {
+    el.classList.toggle('active', ['dashboard','portfolio','chat'][i] === v);
+  });
+  const chatInput = document.getElementById('chat-input-area');
+  chatInput.style.display = v === 'chat' ? 'block' : 'none';
+
+  if (v === 'chat') {
+    setTimeout(() => document.getElementById('messages').scrollTop = 999999, 100);
+  }
+}
+
+// ─── CHAT ─────────────────────────────────────────────────
+function renderMessages() {
+  const container = document.getElementById('messages');
+  container.innerHTML = messages.map(m => `
+    <div class="msg-wrap ${m.role}">
+      ${m.role === 'assistant' ? '<div class="msg-avatar">◆</div>' : ''}
+      <div class="msg-bubble">${m.content}</div>
+    </div>
+  `).join('');
+  container.scrollTop = 999999;
+  S.set('aria_messages', messages);
+}
+
+function setInput(text) {
+  document.getElementById('chat-input').value = text;
+  document.getElementById('chat-input').focus();
+}
+
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = Math.min(el.scrollHeight, 100) + 'px';
+}
+
+function handleKey(e) {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendMessage(); }
+}
+
+async function sendMessage() {
+  if (aiLoading) return;
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+
+  messages.push({ role: 'user', content: text });
+  input.value = '';
+  input.style.height = 'auto';
+  renderMessages();
+  aiLoading = true;
+  document.getElementById('send-btn').disabled = true;
+
+  // Typing indicator
+  const typingId = 'typing-' + Date.now();
+  document.getElementById('messages').innerHTML += `
+    <div class="msg-wrap assistant" id="${typingId}">
+      <div class="msg-avatar">◆</div>
+      <div class="msg-bubble"><div class="typing-dots"><span></span><span></span><span></span></div></div>
+    </div>`;
+  document.getElementById('messages').scrollTop = 999999;
+
+  // Build context
+  const { val, inv, mon, pl } = totals();
+  const plPct = inv > 0 ? ((pl/inv)*100).toFixed(1) : 0;
+  const portfolioCtx = portfolio.map(a => {
+    const p = (+a.value||0) - (+a.invested||0);
+    const pp = a.invested > 0 ? ((p/a.invested)*100).toFixed(1) : '—';
+    return `- ${a.name} (${a.type}): Valeur ${a.value}€, Investi ${a.invested}€, P&L ${p>=0?'+':''}${p.toFixed(0)}€ (${pp}%), Mensuel ${a.monthly}€`;
+  }).join('\n');
+
+  const system = `Tu es ARIA, une assistante financière personnelle d'élite pour Sidney.
+
+PROFIL :
+- 36 ans, retraite à 59 ans (horizon 23 ans)
+- Salaire net : ~5 000€/mois
+- Surplus mensuel investi : ~620€
+- Profil : AGRESSIF
+- Objectif : maximiser le patrimoine pour la retraite
+
+PORTEFEUILLE :
+${portfolioCtx}
+
+SYNTHÈSE : Valeur ${val.toFixed(0)}€ / Investi ${inv.toFixed(0)}€ / P&L ${pl>=0?'+':''}${pl.toFixed(0)}€ (${plPct}%) / Mensuel ${mon.toFixed(0)}€
+
+NOTES : Matmut Vie (>8 ans) → à fermer. Complice Vie (<8 ans) → à conserver. Première Brique : rendements réinvestis. Natixis : épargne salariale significative.
+
+DIRECTIVES : Sois directe, chiffrée, personnalisée. Réponds en français. Format court et lisible pour mobile. Utilise **gras** pour les chiffres clés. Donne des conseils actionnables.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 1000,
+        system,
+        messages: messages.map(m => ({ role: m.role, content: m.content.replace(/<[^>]+>/g,'') }))
+      })
+    });
+    const data = await res.json();
+    const reply = data.content?.[0]?.text || 'Désolée, je n\'ai pas pu répondre.';
+    const formatted = reply.replace(/\*\*(.*?)\*\*/g,'<strong>$1</strong>').replace(/\*(.*?)\*/g,'<em>$1</em>').replace(/\n/g,'<br/>');
+    messages.push({ role: 'assistant', content: formatted });
+  } catch {
+    messages.push({ role: 'assistant', content: 'Erreur de connexion. Réessaie dans un instant.' });
+  }
+
+  document.getElementById(typingId)?.remove();
+  aiLoading = false;
+  document.getElementById('send-btn').disabled = false;
+  renderMessages();
+}
+</script>
+</body>
+</html>
